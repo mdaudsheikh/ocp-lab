@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
     "python_full_version < '3.14' and sys_platform == 'emscripten'",
@@ -626,50 +626,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/52/92/8a611141e42930c0f
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4d/dd/8bc67e7d5ffc1d88aa5af511189dfb76dc4e1e5b808fab186146ef2663e5/executing-2.3.0-py3-none-any.whl", hash = "sha256:736e859c9f8701f11fcf516856f26f562e04776387824b43a35a1dfe21c84122", size = 29393, upload-time = "2026-10-10T14:06:02.777Z" },
 ]
-
-[[package]]
-name = "f1tenth-raceline-opt"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "casadi" },
-    { name = "cvxpy" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "plotly" },
-    { name = "pyarrow" },
-    { name = "pytest" },
-    { name = "pyyaml" },
-    { name = "scipy" },
-]
-
-[package.optional-dependencies]
-notebook = [
-    { name = "ipykernel" },
-    { name = "jupyterlab" },
-]
-report = [
-    { name = "matplotlib" },
-    { name = "seaborn" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "casadi", specifier = ">=3.6" },
-    { name = "cvxpy", specifier = ">=1.5" },
-    { name = "ipykernel", marker = "extra == 'notebook'", specifier = ">=6.29" },
-    { name = "jupyterlab", marker = "extra == 'notebook'", specifier = ">=4.2" },
-    { name = "matplotlib", marker = "extra == 'report'", specifier = ">=3.9" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "pandas", specifier = ">=2.2" },
-    { name = "plotly", specifier = ">=5.24" },
-    { name = "pyarrow", specifier = ">=18.0" },
-    { name = "pytest", specifier = ">=8.0" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "scipy", specifier = ">=1.14" },
-    { name = "seaborn", marker = "extra == 'report'", specifier = ">=0.13" },
-]
-provides-extras = ["report", "notebook"]
 
 [[package]]
 name = "fastjsonschema"
@@ -1679,6 +1635,50 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/fd/49/b04b1f12231e6fbcf26fd5e7949f629530e11c46a6fcd91923f61b017243/numpy-2.5.5-cp315-cp315t-win_amd64.whl", hash = "sha256:410eab02c6718cb42d06ccbb8604659f3522d2ce06ae70cacd5042092659f5af", size = 12898288, upload-time = "2026-11-15T21:32:23.871Z" },
     { url = "https://files.pythonhosted.org/packages/36/7b/935a5896b0bd441c6dd6da81f39bc5ebf8d5da891b7dcff768e1e1c088b5/numpy-2.5.5-cp315-cp315t-win_arm64.whl", hash = "sha256:b6ecbc1ff292c6799067d8064a4dd35cd25ba9d1a24aa41dd635d701691a49b5", size = 10891314, upload-time = "2026-11-15T21:32:26.357Z" },
 ]
+
+[[package]]
+name = "ocp-lab"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "casadi" },
+    { name = "cvxpy" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "plotly" },
+    { name = "pyarrow" },
+    { name = "pytest" },
+    { name = "pyyaml" },
+    { name = "scipy" },
+]
+
+[package.optional-dependencies]
+notebook = [
+    { name = "ipykernel" },
+    { name = "jupyterlab" },
+]
+report = [
+    { name = "matplotlib" },
+    { name = "seaborn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "casadi", specifier = ">=3.6" },
+    { name = "cvxpy", specifier = ">=1.5" },
+    { name = "ipykernel", marker = "extra == 'notebook'", specifier = ">=6.29" },
+    { name = "jupyterlab", marker = "extra == 'notebook'", specifier = ">=4.2" },
+    { name = "matplotlib", marker = "extra == 'report'", specifier = ">=3.9" },
+    { name = "numpy", specifier = ">=2.0" },
+    { name = "pandas", specifier = ">=2.2" },
+    { name = "plotly", specifier = ">=5.24" },
+    { name = "pyarrow", specifier = ">=18.0" },
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "scipy", specifier = ">=1.14" },
+    { name = "seaborn", marker = "extra == 'report'", specifier = ">=0.13" },
+]
+provides-extras = ["report", "notebook"]
 
 [[package]]
 name = "osqp"
