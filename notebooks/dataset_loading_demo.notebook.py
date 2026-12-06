@@ -122,6 +122,7 @@ print("basic checks passed")
 #
 # Hover over the centerline to inspect point index, arc length, and local widths.
 
+
 # %%
 def compute_track_boundaries(track_df: pd.DataFrame) -> pd.DataFrame:
     x = track_df["x_m"].to_numpy(dtype=float)
@@ -265,6 +266,7 @@ fig.show()
 # The TUMFTM dataset includes a reference minimum-curvature raceline for each track.
 # This is the baseline/benchmark to compare against for the geometric problem.
 
+
 # %%
 def load_raceline_csv(csv_path: str | Path) -> pd.DataFrame:
     path = Path(csv_path)
@@ -284,6 +286,7 @@ fig.show()
 # ## Benchmarks (current targets to beat)
 #
 # The numbers below define what "good" means for this project.
+
 
 # %%
 def path_length_m(xy_m: np.ndarray) -> float:
@@ -316,8 +319,16 @@ raceline_xy = raceline_df[["x_m", "y_m"]].to_numpy(dtype=float)
 
 benchmark_df = pd.DataFrame(
     [
-        {"path": "centerline (baseline)", "length_m": path_length_m(centerline_xy), **curvature_stats(centerline_xy)},
-        {"path": "reference min-curvature raceline", "length_m": path_length_m(raceline_xy), **curvature_stats(raceline_xy)},
+        {
+            "path": "centerline (baseline)",
+            "length_m": path_length_m(centerline_xy),
+            **curvature_stats(centerline_xy),
+        },
+        {
+            "path": "reference min-curvature raceline",
+            "length_m": path_length_m(raceline_xy),
+            **curvature_stats(raceline_xy),
+        },
     ]
 )
 benchmark_df
@@ -399,9 +410,30 @@ fig.show()
 # %%
 selected_track = tracks[0]
 width_fig = go.Figure()
-width_fig.add_trace(go.Scatter(x=selected_track.df["s_m"], y=selected_track.df["w_tr_left_m"], mode="lines", name="left width [m]"))
-width_fig.add_trace(go.Scatter(x=selected_track.df["s_m"], y=selected_track.df["w_tr_right_m"], mode="lines", name="right width [m]"))
-width_fig.add_trace(go.Scatter(x=selected_track.df["s_m"], y=selected_track.track_width_m, mode="lines", name="total width [m]"))
+width_fig.add_trace(
+    go.Scatter(
+        x=selected_track.df["s_m"],
+        y=selected_track.df["w_tr_left_m"],
+        mode="lines",
+        name="left width [m]",
+    )
+)
+width_fig.add_trace(
+    go.Scatter(
+        x=selected_track.df["s_m"],
+        y=selected_track.df["w_tr_right_m"],
+        mode="lines",
+        name="right width [m]",
+    )
+)
+width_fig.add_trace(
+    go.Scatter(
+        x=selected_track.df["s_m"],
+        y=selected_track.track_width_m,
+        mode="lines",
+        name="total width [m]",
+    )
+)
 width_fig.update_layout(
     title=f"{selected_track.name}: track width vs arc length",
     xaxis_title="arc length s [m]",
@@ -410,3 +442,177 @@ width_fig.update_layout(
     height=450,
 )
 width_fig.show()
+
+# %% [markdown]
+# ## Animated benchmark (centerline vs reference raceline)
+#
+# This animation shows a simple "car" marker moving along two paths:
+# - centerline (baseline)
+# - reference minimum-curvature raceline (benchmark)
+#
+# To make the motion realistic, speed is limited by a simple model:
+# - max speed limit
+# - lateral acceleration limit in corners: `v <= sqrt(a_lat_max / |kappa|)`
+# - simple forward/backward acceleration/brake limits
+#
+# This is not a full vehicle simulator. It is a clear benchmark visualization:
+# if your trajectory is better, your car should complete a lap faster under the same model.
+
+# %%
+def estimate_curvature(xy_m: np.ndarray) -> np.ndarray:
+    x = xy_m[:, 0]
+    y = xy_m[:, 1]
+    dx = np.gradient(x)
+    dy = np.gradient(y)
+    ddx = np.gradient(dx)
+    ddy = np.gradient(dy)
+    denom = (dx**2 + dy**2) ** 1.5
+    denom = np.where(denom == 0.0, np.nan, denom)
+    return (dx * ddy - dy * ddx) / denom
+
+
+def cumulative_distance_m(xy_m: np.ndarray) -> np.ndarray:
+    deltas = np.diff(xy_m, axis=0)
+    seg = np.hypot(deltas[:, 0], deltas[:, 1])
+    return np.concatenate([[0.0], np.cumsum(seg)])
+
+
+def speed_profile_mps(
+    xy_m: np.ndarray,
+    v_max_mps: float = 80.0,
+    a_lat_max_mps2: float = 12.0,
+    a_accel_mps2: float = 5.0,
+    a_brake_mps2: float = 8.0,
+) -> np.ndarray:
+    kappa = estimate_curvature(xy_m)
+    radius_limit = np.sqrt(a_lat_max_mps2 / np.maximum(np.abs(kappa), 1e-6))
+    v = np.minimum(v_max_mps, radius_limit)
+    v = np.clip(v, 5.0, v_max_mps)
+
+    ds = np.diff(cumulative_distance_m(xy_m))
+    ds = np.where(ds == 0.0, 1e-6, ds)
+
+    # Forward pass (acceleration limit)
+    for i in range(len(v) - 1):
+        v[i + 1] = min(v[i + 1], np.sqrt(max(v[i] ** 2 + 2 * a_accel_mps2 * ds[i], 0.0)))
+    # Backward pass (braking limit)
+    for i in range(len(v) - 2, -1, -1):
+        v[i] = min(v[i], np.sqrt(max(v[i + 1] ** 2 + 2 * a_brake_mps2 * ds[i], 0.0)))
+    return v
+
+
+def travel_time_s(xy_m: np.ndarray, v_mps: np.ndarray) -> np.ndarray:
+    s = cumulative_distance_m(xy_m)
+    ds = np.diff(s)
+    v_mid = np.maximum(0.5 * (v_mps[:-1] + v_mps[1:]), 1e-3)
+    dt = ds / v_mid
+    t = np.concatenate([[0.0], np.cumsum(dt)])
+    return t
+
+
+def interpolate_position(xy_m: np.ndarray, t_s: np.ndarray, t_query_s: float) -> np.ndarray:
+    s = cumulative_distance_m(xy_m)
+    s_query = np.interp(t_query_s, t_s, s)
+    x = np.interp(s_query, s, xy_m[:, 0])
+    y = np.interp(s_query, s, xy_m[:, 1])
+    return np.array([x, y])
+
+
+# Benchmark vehicle model (simple, transparent)
+V_MAX_MPS = 80.0
+A_LAT_MAX_MPS2 = 12.0
+A_ACCEL_MPS2 = 5.0
+A_BRAKE_MPS2 = 8.0
+
+centerline_xy = track.centerline_xy_m
+raceline_xy = raceline_df[["x_m", "y_m"]].to_numpy(dtype=float)
+
+v_center = speed_profile_mps(centerline_xy, V_MAX_MPS, A_LAT_MAX_MPS2, A_ACCEL_MPS2, A_BRAKE_MPS2)
+v_race = speed_profile_mps(raceline_xy, V_MAX_MPS, A_LAT_MAX_MPS2, A_ACCEL_MPS2, A_BRAKE_MPS2)
+t_center = travel_time_s(centerline_xy, v_center)
+t_race = travel_time_s(raceline_xy, v_race)
+
+print(f"Centerline lap time (simple model): {t_center[-1]:.2f} s")
+print(f"Reference raceline lap time (simple model): {t_race[-1]:.2f} s")
+print(f"Delta: {t_center[-1] - t_race[-1]:.2f} s faster for reference raceline")
+
+# %%
+# Build animation frames (fixed time step)
+boundaries_df = compute_track_boundaries(track.df)
+lap_time_s = max(t_center[-1], t_race[-1])
+dt_frame_s = 1.0  # 1 second per frame for smooth but lightweight playback
+frame_times_s = np.arange(0.0, lap_time_s + dt_frame_s, dt_frame_s)
+
+frames = []
+for frame_time_s in frame_times_s:
+    tc = min(float(frame_time_s), float(t_center[-1]))
+    tr = min(float(frame_time_s), float(t_race[-1]))
+    p_center = interpolate_position(centerline_xy, t_center, tc)
+    p_race = interpolate_position(raceline_xy, t_race, tr)
+
+    frames.append(
+        go.Frame(
+            name=f"{frame_time_s:.0f}",
+            data=[
+                go.Scatter(x=boundaries_df["x_left_m"], y=boundaries_df["y_left_m"], mode="lines", line=dict(color="#d62728", width=2), name="left boundary", hoverinfo="skip"),
+                go.Scatter(x=boundaries_df["x_right_m"], y=boundaries_df["y_right_m"], mode="lines", line=dict(color="#2ca02c", width=2), name="right boundary", hoverinfo="skip"),
+                go.Scatter(x=centerline_xy[:, 0], y=centerline_xy[:, 1], mode="lines", line=dict(color="#1f77b4", width=2), name="centerline", hoverinfo="skip"),
+                go.Scatter(x=raceline_xy[:, 0], y=raceline_xy[:, 1], mode="lines", line=dict(color="#ff7f0e", width=2, dash="dash"), name="reference raceline", hoverinfo="skip"),
+                go.Scatter(x=[p_center[0]], y=[p_center[1]], mode="markers+text", marker=dict(size=12, color="#1f77b4", symbol="circle"), text=["car (centerline)"], textposition="top center", name="car (centerline)"),
+                go.Scatter(x=[p_race[0]], y=[p_race[1]], mode="markers+text", marker=dict(size=12, color="#ff7f0e", symbol="diamond"), text=["car (reference)"], textposition="bottom center", name="car (reference)"),
+            ],
+            layout=go.Layout(title_text=(
+                f"{track.name} benchmark animation | "
+                f"t={frame_time_s:>5.1f}s | "
+                f"centerline={min(frame_time_s,t_center[-1]):.1f}s / {t_center[-1]:.1f}s | "
+                f"reference={min(frame_time_s,t_race[-1]):.1f}s / {t_race[-1]:.1f}s"
+            )),
+        )
+    )
+
+fig = go.Figure(
+    data=frames[0].data,
+    frames=frames,
+    layout=go.Layout(
+        title=f"{track.name} benchmark animation",
+        xaxis_title="x [m]",
+        yaxis_title="y [m]",
+        yaxis=dict(scaleanchor="x", scaleratio=1),
+        template="plotly_white",
+        height=760,
+        legend=dict(orientation="h"),
+        updatemenus=[
+            dict(
+                type="buttons",
+                showactive=False,
+                x=0.0,
+                y=1.08,
+                xanchor="left",
+                yanchor="top",
+                buttons=[
+                    dict(label="Play", method="animate", args=[None, {"frame": {"duration": 40, "redraw": True}, "fromcurrent": True, "transition": {"duration": 0}}]),
+                    dict(label="Pause", method="animate", args=[[None], {"frame": {"duration": 0, "redraw": False}, "mode": "immediate", "transition": {"duration": 0}}]),
+                ],
+            )
+        ],
+        sliders=[
+            dict(
+                steps=[
+                    dict(method="animate", args=[[f.name], {"mode": "immediate", "frame": {"duration": 0, "redraw": True}, "transition": {"duration": 0}}], label=f.name)
+                    for f in frames
+                ],
+                active=0,
+                x=0.1,
+                y=0,
+                len=0.9,
+            )
+        ],
+    ),
+)
+fig.show()
+
+# %% [markdown]
+# **How to read this:**
+# - The two cars start at the same time.
+# - If one car finishes earlier, that path is faster under this same vehicle model.
+# - The reference raceline should beat the centerline. Your solution should aim to match or beat the reference.
