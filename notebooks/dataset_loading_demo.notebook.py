@@ -67,7 +67,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from raceline.data import RaceTrack
+from raceline.data.racetrack import RaceTrack
 
 # %%
 # Resolve project root whether this is run from notebooks/ or project root.

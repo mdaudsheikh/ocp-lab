@@ -7,3 +7,6 @@ __pycache__/
 datasets/
 report/figures/*.png
 report/figures/*.html
+
+# Local course homework clones (contain nested git repos)
+course/homework/
