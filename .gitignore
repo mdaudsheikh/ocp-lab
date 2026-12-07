@@ -1,4 +1,4 @@
-.venv/
+﻿.venv/
 __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
@@ -8,5 +8,5 @@ datasets/
 report/figures/*.png
 report/figures/*.html
 
-# Local course homework clones (contain nested git repos)
-course/homework/
+# Local course homework reference files (original cloned content)
+course/homework/*/misc/
